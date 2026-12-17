@@ -13,7 +13,9 @@
 *{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#070908;color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
-.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;z-index:20}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));text-align:center;z-index:20;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
+html,body{overscroll-behavior:none}canvas#gl,#touch,#joy,#tb{touch-action:none;-webkit-touch-callout:none}
+#err{position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fff;font:13px/1.4 monospace;padding:8px 10px;border-radius:8px;white-space:pre-wrap}
 .hide{display:none!important}
 h1{font:400 clamp(34px,7vw,72px)/1.05 'Rubik Mono One',sans-serif;margin:0 0 6px;letter-spacing:.02em;text-shadow:0 0 30px #000,0 4px 0 #000}
 .age{display:inline-block;border:2px solid var(--red);color:#ff4b4b;padding:2px 10px;border-radius:6px;font-weight:800;margin-bottom:14px}
@@ -49,6 +51,16 @@ h1{font:400 clamp(34px,7vw,72px)/1.05 'Rubik Mono One',sans-serif;margin:0 0 6px
 #tb{position:absolute;right:14px;bottom:90px;display:grid;grid-template-columns:repeat(3,64px);gap:10px;pointer-events:auto}
 #tb button.hide{display:none}#tb button{height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(0,0,0,.4);color:#fff;font:600 12px Rubik}
 @media (prefers-reduced-motion:reduce){#scare{animation:none}}
+@media (pointer:coarse){
+ #build{display:none}#res{font-size:12px;gap:1px}#clock{font-size:12px;top:8px}#eggs{font-size:12px!important;top:28px!important}#comp{top:48px!important}
+ #bars{width:120px;font-size:10px;bottom:max(10px,env(safe-area-inset-bottom));gap:3px}.bar{height:6px}
+ #joy{left:16px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 78px);width:110px;height:110px}#joy i{left:30px;top:30px;width:46px;height:46px}
+ #tb{right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));grid-template-columns:repeat(4,48px);gap:6px}
+ #tb button{height:48px;font-size:10px;padding:0;border-radius:50%}#tA,#tJ{background:rgba(242,194,0,.35)!important}
+ #msg{font-size:15px;top:16%}#prompt{bottom:auto;top:62%;font-size:13px}
+ h1{font-size:30px}.cards{gap:8px;margin-bottom:10px}.card{padding:10px;width:min(200px,44vw)}.sub{font-size:14px;margin-bottom:10px}.keys{display:none}
+}
+@media (pointer:coarse) and (orientation:landscape){#tb{grid-template-columns:repeat(5,46px)}#tb button{height:46px}#joy{bottom:12px;left:150px}#bars{width:130px}}
 </style></head><body>
 <canvas id="gl"></canvas>
 <div id="dark"></div><div id="vig"></div>
@@ -92,6 +104,7 @@ h1{font:400 clamp(34px,7vw,72px)/1.05 'Rubik Mono One',sans-serif;margin:0 0 6px
 
 <div id="scare" class="hide"></div>
 
+<script>addEventListener("error",function(e){var b=document.getElementById("err");if(!b){b=document.createElement("div");b.id="err";document.body.appendChild(b)}b.textContent="Ошибка: "+(e.message||"не загрузилось "+((e.target&&e.target.src)||""))+(e.lineno?" (строка "+e.lineno+")":"")},true)</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -107,7 +120,7 @@ const DAY=150,NIGHT=100,CYCLE=DAY+NIGHT;
 
 // ---------- renderer ----------
 const R=new THREE.WebGLRenderer({canvas:$('gl'),antialias:!TOUCH});
-R.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1.3:1.75));R.shadowMap.enabled=!TOUCH;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1:1.75));R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();msg('Телефону не хватило памяти. Обнови страницу',30)});R.shadowMap.enabled=!TOUCH;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(68,1,0.1,300);
 scene.add(cam);
@@ -146,7 +159,7 @@ const H=(x,z)=>Math.sin(x*.045)*1.3+Math.cos(z*.06)*1.1+Math.sin((x+z)*.12)*.35;
 // grass (shader, follows the player)
 const GU={uTr:{value:null},uT:{value:0},uP:{value:new THREE.Vector2()},uL:{value:1},uFog:{value:new THREE.Color()},uFD:{value:.02},uCam:{value:new THREE.Vector3()},uDir:{value:new THREE.Vector3(0,0,-1)},uFl:{value:0},uF:{value:[0,0,0,0,0,0].map(()=>new THREE.Vector4())}};
 {
-  const N=TOUCH?50000:150000,ig=new THREE.InstancedBufferGeometry();
+  const N=TOUCH?22000:150000,ig=new THREE.InstancedBufferGeometry();
   const pos=[],ys=[0,.3,.6,.85,1],ws=[.5,.45,.34,.2,0];ys.forEach((y,i)=>{pos.push(-ws[i],y,0,ws[i],y,0)});
   ig.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));const idx=[];for(let i=0;i<4;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}ig.setIndex(idx);
   const o=new Float32Array(N*4),c=new Float32Array(N*3);
@@ -632,10 +645,10 @@ addEventListener('mousemove',e=>{if(state!=='play'||paused)return;if(document.po
 const joy={x:0,y:0,id:null};let lookId=null,lx=0,ly=0;
 if(TOUCH){const J=$('joy'),Ji=J.firstElementChild;
   J.addEventListener('touchstart',e=>{joy.id=e.changedTouches[0].identifier;e.preventDefault()},{passive:false});
-  addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(t.identifier===joy.id){const r=J.getBoundingClientRect();joy.x=clamp((t.clientX-r.left-60)/50,-1,1);joy.y=clamp((t.clientY-r.top-60)/50,-1,1);Ji.style.transform=`translate(${joy.x*35}px,${joy.y*35}px)`}
+  addEventListener('touchmove',e=>{if(state==='play'&&!paused&&(joy.id!==null||lookId!==null))e.preventDefault();for(const t of e.changedTouches){if(t.identifier===joy.id){const r=J.getBoundingClientRect(),h=r.width/2;joy.x=clamp((t.clientX-r.left-h)/(h*.8),-1,1);joy.y=clamp((t.clientY-r.top-h)/(h*.8),-1,1);Ji.style.transform=`translate(${joy.x*h*.55}px,${joy.y*h*.55}px)`}
     else if(t.identifier===lookId){P.yaw-=(t.clientX-lx)*.006;P.pitch=clamp(P.pitch-(t.clientY-ly)*.005,-1.1,.7);lx=t.clientX;ly=t.clientY}}},{passive:false});
-  addEventListener('touchend',e=>{for(const t of e.changedTouches){if(t.identifier===joy.id){joy.id=null;joy.x=joy.y=0;Ji.style.transform=''}if(t.identifier===lookId)lookId=null}});
-  R.domElement.addEventListener('touchstart',e=>{const t=e.changedTouches[0];if(t.clientX>innerWidth*.35){lookId=t.identifier;lx=t.clientX;ly=t.clientY}});
+  addEventListener('touchcancel',()=>{joy.id=null;joy.x=joy.y=0;Ji.style.transform='';lookId=null});addEventListener('touchend',e=>{for(const t of e.changedTouches){if(t.identifier===joy.id){joy.id=null;joy.x=joy.y=0;Ji.style.transform=''}if(t.identifier===lookId)lookId=null}});
+  R.domElement.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches)if(lookId===null&&t.clientX>innerWidth*.3){lookId=t.identifier;lx=t.clientX;ly=t.clientY}},{passive:false});
   const hold=(id,on,off)=>{$(id).addEventListener('touchstart',e=>{e.preventDefault();on()},{passive:false});$(id).addEventListener('touchend',e=>{e.preventDefault();off&&off()},{passive:false})};
   hold('tA',()=>act=true,()=>act=false);hold('tR',()=>keys.ShiftLeft=true,()=>keys.ShiftLeft=false);hold('tQ',eat);hold('tF',toggleFlash);hold('tJ',jump);hold('tM',openShop);hold('tZ',()=>{ZOOM=!ZOOM});hold('tC',camFlash);hold('tS',()=>{saveGame();exitToMenu()});hold('tB',()=>{sel=(sel+1)%ORDER.length;msg('Выбрано: '+COST[ORDER[sel]][2],1.5)});hold('tP',()=>build(ORDER[sel]));
 }
