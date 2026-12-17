@@ -1,0 +1,11 @@
+{
+  "name": "Лес не спит",
+  "short_name": "Лес не спит",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#070908",
+  "theme_color": "#070908",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
