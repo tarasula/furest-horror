@@ -132,7 +132,7 @@ const DAY=150,NIGHT=100,CYCLE=DAY+NIGHT;
 
 // ---------- renderer ----------
 const R=new THREE.WebGLRenderer({canvas:$('gl'),antialias:!TOUCH});
-R.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1:1.75));R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();msg('Телефону не хватило памяти. Обнови страницу',30)});R.shadowMap.enabled=!TOUCH;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1:1.75));R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();msg('Телефону не хватило памяти. Обнови страницу',30)});R.localClippingEnabled=true;R.shadowMap.enabled=!TOUCH;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(68,1,0.1,300);
 scene.add(cam);
@@ -238,7 +238,7 @@ function merge(parts,center){const P=[],N=[],U=[],C=[],v=new THREE.Vector3(),nm=
 const M4=()=>new THREE.Matrix4();
 function addTree(x,z){
   const pine=Math.random()<.45,big=Math.random()<.35,r=big?rnd(.55,.8):rnd(.3,.46),h=pine?(big?rnd(11,15):rnd(7,10)):(big?rnd(8,12):rnd(5,8)),g=new THREE.Group();
-  const tp=[[TG[(pine?2:0)+(Math.random()<.5?1:0)],M4().makeScale(r,h,r)]],tips=[],cp=[];
+  const ti=(pine?2:0)+(Math.random()<.5?1:0),tp=[[TG[ti],M4().makeScale(r,h,r)]],tips=[],cp=[];
   const nb=pine?6:5;for(let i=0;i<nb;i++){const a=rnd(0,6.28),y0=h*(pine?rnd(.35,.85):rnd(.45,.72)),len=pine?rnd(.8,1.7)*(big?1.3:1):rnd(1.5,2.8)*(big?1.25:1),t=pine?rnd(1.25,1.65):rnd(.55,1);
     const m=M4().makeTranslation(Math.cos(a)*r*.3,y0,Math.sin(a)*r*.3).multiply(M4().makeRotationY(-a)).multiply(M4().makeRotationZ(-t)).multiply(M4().makeScale(r*.22,len,r*.22));
     tp.push([gBr,m,[.78,.72,.66]]);tips.push([Math.cos(a)*(r*.3+Math.sin(t)*len),y0+Math.cos(t)*len,Math.sin(a)*(r*.3+Math.sin(t)*len)])}
@@ -250,16 +250,30 @@ function addTree(x,z){
   const trunk=new THREE.Mesh(merge(tp),pine?pbMat:barkMat),crown=new THREE.Mesh(merge(cp,new THREE.Vector3(0,h*(pine?.7:.85),0)),pine?ndMat:lfMat);
   crown.customDepthMaterial=pine?ndD:lfD;trunk.castShadow=trunk.receiveShadow=crown.castShadow=crown.receiveShadow=true;g.add(trunk,crown);
   g.position.set(x,H(x,z)-.15,z);g.rotation.y=Math.random()*6;scene.add(g);
-  const res={id:TID++,type:'tree',g,x,z,hp:big?7:4,hp0:big?7:4,wood:big?7:4,r,pine};resources.push(res);
+  const res={id:TID++,type:'tree',g,x,z,hp:big?7:4,hp0:big?7:4,wood:big?7:4,r,pine,h,seed:[1,2.3,4,5.5][ti],trunk};resources.push(res);
   const col={c:1,x,z,r:r*1.3,ref:res};res.col=col;colliders.push(col);
 }
 const ringTex=ctex(128,128,(x)=>{x.fillStyle='#cfa86e';x.fillRect(0,0,128,128);for(let i=1;i<14;i++){x.strokeStyle=`rgba(120,78,40,${.25+Math.random()*.3})`;x.lineWidth=rnd(1,2.5);
   x.beginPath();x.arc(64+rnd(-2,2),64+rnd(-2,2),i*4.4,0,7);x.stroke()}x.fillStyle='#6b4a2a';x.beginPath();x.arc(64,64,3,0,7);x.fill();
   for(let i=0;i<5;i++){x.strokeStyle='rgba(90,60,30,.5)';x.lineWidth=1;x.beginPath();x.moveTo(64,64);const a=rnd(0,6.28);x.lineTo(64+Math.cos(a)*60,64+Math.sin(a)*60);x.stroke()}});
 const ringMat=new THREE.MeshLambertMaterial({map:ringTex}),notchMat=new THREE.MeshLambertMaterial({color:0xe2c690});
-function addStump(x,z,r,pine,quiet){STUMPS.push([+x.toFixed(2),+z.toFixed(2),+r.toFixed(2),pine?1:0]);const g=new THREE.Group(),y=H(x,z)-.15;const t=new THREE.Mesh(new THREE.CylinderGeometry(r*.97,r*1.5,.55,14),pine?pbMat:barkMat);t.position.y=.27;g.add(t);
-  const top=new THREE.Mesh(new THREE.CircleGeometry(r*.97,16),ringMat);top.rotation.x=-Math.PI/2;top.position.y=.555;g.add(top);
-  for(let i=0;i<4;i++){const sp=bx(.05,rnd(.1,.25),.03,0xd9b98a,rnd(-r*.6,r*.6),.6,rnd(-r*.6,r*.6),g);sp.rotation.set(rnd(-.3,.3),rnd(0,3),rnd(-.3,.3))}
+const CUTY=.95,secMats={};
+function trunkSurf(t,y1,y2,NY,notch){const NA=36,P=[],U=[],C=[],I=[],pr=notch?notch.pr:0,D=pr*.78,W=.55+pr*.45,hh=.09+pr*.24;
+  for(let j=0;j<=NY;j++){const y=y1+(y2-y1)*j/NY,yn=clamp(y/t.h,0,1),base=(t.pine?.5:.55)*yn+(1-yn),bend=Math.sin(yn*3+t.seed)*.08,m=t.pine?clamp(.5-yn*3,0,1)*.6:clamp(1-yn*2.1,0,1);
+    for(let i=0;i<=NA;i++){const th=i/NA*Math.PI*2,f=1+Math.pow(1-yn,t.pine?9:6)*(t.pine?.7:1.2)+Math.sin(th*5+t.seed)*.07*(1-yn)+Math.sin(th*11+yn*20)*.02;let d=0;
+      if(notch){const da=Math.abs(((th-notch.na+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI),k=Math.max(0,1-da/W)*Math.max(0,1-Math.abs(y-CUTY)/hh);d=D*Math.min(1,k*1.6)}
+      const R=base*f*(1-d);P.push((R*Math.cos(th)+bend)*t.r,y,R*Math.sin(th)*t.r);U.push(i/NA,y/t.h);
+      if(d>.015){const w=.85+Math.min(1,d*4)*.3;C.push(2.5*w,2.05*w,1.45*w)}else C.push(1-m*.6,1-m*.2,1-m*.7)}}
+  for(let j=0;j<NY;j++)for(let i=0;i<NA;i++){const a=j*(NA+1)+i,b=a+NA+1;I.push(a,b,a+1,b,b+1,a+1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals();return g}
+function secMat(pine){return secMats[pine?1:0]||(secMats[pine?1:0]=Object.assign((pine?pbMat:barkMat).clone(),{side:THREE.DoubleSide}))}
+function cutCap(t){const yn=CUTY/t.h,R=((t.pine?.5:.55)*yn+(1-yn))*(1+Math.pow(1-yn,t.pine?9:6)*(t.pine?.7:1.2))*t.r,c=new THREE.Mesh(new THREE.CircleGeometry(R*1.01,24),ringMat);
+  c.position.set(Math.sin(yn*3+t.seed)*.08*t.r,CUTY,0);return c}
+function addStump(x,z,r,pine,quiet,t){STUMPS.push([+x.toFixed(2),+z.toFixed(2),+r.toFixed(2),pine?1:0]);t=t||{r,pine,h:10,seed:pine?4:1};
+  const g=new THREE.Group(),y=H(x,z)-.15;g.add(new THREE.Mesh(trunkSurf(t,0,CUTY,6,null),secMat(pine)));const top=cutCap(t);top.rotation.x=-Math.PI/2;g.add(top);
+  for(let i=0;i<4;i++){const sp=bx(.05,rnd(.1,.25),.03,0xd9b98a,rnd(-r*.5,r*.5),CUTY+.05,rnd(-r*.5,r*.5),g);sp.rotation.set(rnd(-.3,.3),rnd(0,3),rnd(-.3,.3))}
+  if(t.g)g.rotation.y=t.g.rotation.y;
   g.position.set(x,y,z);scene.add(g);shadowize(g);colliders.push({c:1,x,z,r:r*1.2});
   if(!quiet)for(let i=0;i<14;i++)spawnChips(x+rnd(-1,1),y+.3,z+rnd(-1,1),0,0,0xd9b98a,1)}
 // chips
@@ -709,11 +723,17 @@ function harvest(r){
   if(r.type==='bush'){P.berry+=(r.garden?4:3)+(EQ.knife?2:0);r.full=false;r.berries.visible=false;r.regrow=r.garden?35:70;tone(500,.08,.15);return}
   r.hp--;noise(.12,.55,r.type==='rock'?2500:900);tone(r.type==='rock'?700:160,.08,.3,'square');
   {const dx=P.x-r.x,dz=P.z-r.z,dl=Math.hypot(dx,dz)||1,ux=dx/dl,uz=dz/dl;
-   if(r.type==='tree'){r.g.updateMatrixWorld();if(!r.notch){r.notch=new THREE.Mesh(gB,notchMat);r.g.add(r.notch);const wp=new THREE.Vector3(r.x+ux*r.r*.95,r.g.position.y+.95,r.z+uz*r.r*.95);r.g.worldToLocal(wp);r.notch.position.copy(wp);r.notch.rotation.y=Math.atan2(ux,uz)-r.g.rotation.y;r.ux=ux;r.uz=uz}
-     const pr=1-Math.max(0,r.hp)/r.hp0;r.notch.scale.set(r.r*(.8+pr*1.1),.1+pr*.26,r.r*(.3+pr*.9));spawnChips(r.x+ux*r.r*1.1,r.g.position.y+.95,r.z+uz*r.r*1.1,ux,uz,Math.random()<.5?0xe0c48e:0x8a6a48,7)}
+   if(r.type==='tree'){r.g.updateMatrixWorld();
+     if(!r.sec){const lp=r.g.worldToLocal(new THREE.Vector3(P.x,r.g.position.y,P.z));r.na=Math.atan2(lp.z,lp.x);r.ux=ux;r.uz=uz;
+       r.trunk.material=Object.assign(r.trunk.material.clone(),{clippingPlanes:[new THREE.Plane(new THREE.Vector3(0,-1,0),r.g.position.y+.55),new THREE.Plane(new THREE.Vector3(0,1,0),-(r.g.position.y+1.4))],clipIntersection:true});
+       r.sec=new THREE.Mesh(trunkSurf(r,.55,1.4,12,{na:r.na,pr:.05}),secMat(r.pine));r.sec.castShadow=r.sec.receiveShadow=true;r.g.add(r.sec)}
+     const pr=1-Math.max(0,r.hp)/r.hp0;r.sec.geometry.dispose();r.sec.geometry=trunkSurf(r,.55,1.4,12,{na:r.na,pr:Math.max(.12,pr)});
+     spawnChips(r.x+ux*r.r*1.1,r.g.position.y+CUTY,r.z+uz*r.r*1.1,ux,uz,Math.random()<.5?0xe0c48e:0x8a6a48,7)}
    else spawnChips(r.x+ux*r.r,r.g.position.y+r.r*.4,r.z+uz*r.r,ux,uz,0x8a8d86,5)}
   r.shake=.25;
-  if(r.hp<=0){if(r.type==='tree'){P.wood+=Math.ceil(r.wood*(EQ.backpack?1.5:1));addCoins(2);r.dead=true;r.fall=0;r.q0=r.g.quaternion.clone();r.fax=new THREE.Vector3(-(r.uz||0),0,(r.ux||1)).normalize();addStump(r.x,r.z,r.r,r.pine);if(r.id<190)CHOP.push(r.id);colliders=colliders.filter(c=>c!==r.col);tone(90,.8,.5,'sawtooth',40)}
+  if(r.hp<=0){if(r.type==='tree'){P.wood+=Math.ceil(r.wood*(EQ.backpack?1.5:1));addCoins(2);r.dead=true;r.fall=0;r.q0=r.g.quaternion.clone();r.fax=new THREE.Vector3(-(r.uz||0),0,(r.ux||1)).normalize();r.p0=r.g.position.clone();if(r.sec){r.g.remove(r.sec);r.sec=null}
+      r.lp=new THREE.Plane(new THREE.Vector3(0,1,0),-CUTY);r.cp=r.lp.clone();r.trunk.material=Object.assign(r.trunk.material.clone(),{clippingPlanes:[r.cp],clipIntersection:false,side:THREE.DoubleSide});
+      {const c=cutCap(r);c.rotation.x=Math.PI/2;r.g.add(c);const yn=CUTY/r.h;r.cr=((r.pine?.5:.55)*yn+(1-yn))*(1+Math.pow(1-yn,r.pine?9:6)*(r.pine?.7:1.2))*r.r}addStump(r.x,r.z,r.r,r.pine,0,r);if(r.id<190)CHOP.push(r.id);colliders=colliders.filter(c=>c!==r.col);tone(90,.8,.5,'sawtooth',40)}
     else{P.stone+=EQ.backpack?5:3;if(r.id<45)MINED.push(r.id);scene.remove(r.g);resources=resources.filter(q=>q!==r);colliders=colliders.filter(c=>c!==r.col);setTimeout(()=>{const[x,z]=freeSpot(10,90,3);addRock(x,z)},60000)}}
 }
 
@@ -970,7 +990,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
     const pr=$('prompt');const eg=tg?null:nearEgg();if(eg){pr.classList.remove('hide');pr.textContent=eg.prompt+' [E]';if(act){act=false;eg.busy=true;eg.use(eg)}}else if(tg){pr.classList.remove('hide');pr.textContent=tg.type==='tree'?'Рубить дерево':tg.type==='rock'?'Добыть камень':tg.type==='bush'?'Собрать ягоды':'Подкинуть дров ('+Math.ceil(tg.fuel>0?tg.fuel:0)+'с)'}else pr.classList.add('hide');
     // resources anim/regrow
     for(const r of resources){if(r.shake>0){r.shake-=dt;r.g.rotation.z=Math.sin(r.shake*60)*.02}
-      if(r.type==='tree'&&r.dead){r.fall+=dt*.9;const an=Math.min(1.52,r.fall*r.fall*1.6);r.g.quaternion.setFromAxisAngle(r.fax,an).multiply(r.q0);r.g.position.y=H(r.x,r.z)+.55;if(an>=1.52&&!r.thud){r.thud=1;tone(60,.6,.7,'sine',30);noise(.5,.6,300);for(let k=0;k<20;k++)spawnChips(r.x-(r.ux||0)*rnd(1,6),H(r.x,r.z)+.3,r.z-(r.uz||0)*rnd(1,6),0,0,0x3d5a26,1)}if(r.fall>18&&!r.gone){r.gone=true;scene.remove(r.g);setTimeout(()=>{const[x,z]=freeSpot(10,95,4);addTree(x,z)},45000)}}
+      if(r.type==='tree'&&r.dead){r.fall+=dt*.9;const an=Math.min(1.52,r.fall*r.fall*1.6);r.g.quaternion.setFromAxisAngle(r.fax,an).multiply(r.q0);{const v=new THREE.Vector3(0,CUTY,0),qv=v.clone().applyQuaternion(r.g.quaternion),sd=clamp((an-.7)/.82,0,1);r.g.position.copy(r.p0).add(v).sub(qv);r.g.position.y-=sd*(CUTY-r.cr*.85)}r.g.updateMatrixWorld();r.cp.copy(r.lp).applyMatrix4(r.g.matrixWorld);if(an>=1.52&&!r.thud){r.thud=1;tone(60,.6,.7,'sine',30);noise(.5,.6,300);for(let k=0;k<20;k++)spawnChips(r.x-(r.ux||0)*rnd(1,6),H(r.x,r.z)+.3,r.z-(r.uz||0)*rnd(1,6),0,0,0x3d5a26,1)}if(r.fall>18&&!r.gone){r.gone=true;scene.remove(r.g);setTimeout(()=>{const[x,z]=freeSpot(10,95,4);addTree(x,z)},45000)}}
       if(r.type==='bush'&&!r.full){r.regrow-=dt;if(r.regrow<=0){r.full=true;r.berries.visible=true}}}
     resources=resources.filter(r=>!r.gone);
     D.cd-=dt;
