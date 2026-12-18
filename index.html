@@ -308,12 +308,6 @@ function freeSpot(minR,maxR,sp){for(let k=0;k<40;k++){const a=Math.random()*6.28
 for(let i=0;i<190;i++){const[x,z]=freeSpot(9,98,3.2);addTree(x,z)}
 for(let i=0;i<45;i++){const[x,z]=freeSpot(6,90,2.5);addRock(x,z)}
 for(let i=0;i<50;i++){const[x,z]=freeSpot(6,90,2.5);addBush(x,z)}
-// landmark: root arch from the photo
-{const g=new THREE.Group();const ar=new THREE.Mesh(new THREE.TorusGeometry(3.4,1.2,8,14,Math.PI),mat(0x52702c));g.add(ar);
- const tr=new THREE.Mesh(TG[0],barkMat);tr.scale.set(1.4,16,1.4);tr.position.set(1.5,1,0);g.add(tr);
- for(let i=0;i<2;i++){const t2=new THREE.Mesh(TG[1],barkMat);t2.scale.set(1,14,1);t2.position.set(-1+i*4.5,1,-2);t2.rotation.z=(i?-.12:.1);g.add(t2)}
- for(let i=0;i<4;i++){const l=new THREE.Mesh(gLeaf,matF(0x2f4a22));l.scale.setScalar(4);l.position.set(rnd(-4,5),16+rnd(-2,2),rnd(-3,3));g.add(l)}
- g.position.set(24,H(24,-18)-.3,-18);scene.add(g);colliders.push({c:1,x:24-3.4,z:-18,r:1.3},{c:1,x:24+3.4,z:-18,r:1.3});}
 
 // ---------- humans ----------
 const fabTex=ctex(64,64,(x)=>{const im=x.createImageData(64,64);for(let i=0;i<4096;i++){const px=i%64,py=i/64|0,v=225+Math.random()*30-((px%4===0)||(py%4===0)?22:0);im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255}x.putImageData(im,0,0)},4,4);
